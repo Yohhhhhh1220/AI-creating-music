@@ -6,6 +6,10 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/controller.html",
+      "destination": "/controller.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
