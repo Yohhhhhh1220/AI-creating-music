@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Emotion Controller (iPad用)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500&display=swap');
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+    body {
+        font-family: 'Noto Sans JP', sans-serif;
+        line-height: 1.6;
+        color: #333;
+        background: #f8f6f0;
+        min-height: 100vh;
+        overflow-x: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+    }
+    h1 {
+        font-size: 1.8rem;
+        margin-bottom: 30px;
+        color: #2c3e50;
+        text-align: center;
+        font-weight: 400;
+    }
+    .connection-status {
+        position: fixed;
+        top: 10px;
+        right: 10px;
+        padding: 8px 15px;
+        border-radius: 5px;
+        font-size: 12px;
+        font-weight: 500;
+        z-index: 1000;
+    }
+    .connection-status.connected {
+        background: #4CAF50;
+        color: white;
+    }
+    .connection-status.disconnected {
+        background: #f44336;
+        color: white;
+    }
+    .connection-status.connecting {
+        background: #ff9800;
+        color: white;
+    }
+    .mood-options {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 15px;
+        max-width: 800px;
+        margin: 0 auto;
+        width: 100%;
+    }
+    .mood-option {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px 15px;
+        background: white;
+        border: 2px solid #e9ecef;
+        border-radius: 15px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        text-align: center;
+        min-height: 100px;
+        touch-action: manipulation;
+    }
+    .mood-option:hover {
+        border-color: #667eea;
+        background: #f8f9ff;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(102, 126, 234, 0.2);
+    }
+    .mood-option:active {
+        transform: scale(0.95);
+        background: #f0f2ff;
+    }
+    .mood-option.clicked {
+        background: #667eea;
+        color: white;
+        border-color: #667eea;
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+    }
+    .mood-option.clicked .mood-text {
+        color: white;
+    }
+    .mood-emoji {
+        font-size: 2rem;
+        margin-bottom: 8px;
+        transition: transform 0.3s ease;
+    }
+    .mood-text {
+        font-size: 0.9rem;
+        font-weight: 500;
+        line-height: 1.2;
+        color: #333;
+    }
+    .server-url-input {
+        margin-bottom: 20px;
+        width: 100%;
+        max-width: 400px;
+        padding: 10px;
+        border: 2px solid #e9ecef;
+        border-radius: 8px;
+        font-size: 14px;
+    }
+    .server-url-input:focus {
+        outline: none;
+        border-color: #667eea;
+    }
+    @media (max-width: 600px) {
+      .mood-options {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .mood-emoji {
+        font-size: 1.5rem;
+      }
+      .mood-text {
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="connectionStatus" class="connection-status disconnected">未接続</div>
+  <h1>あなたの今の気分を選びましょう！</h1>
+  
+  <input 
+    type="text" 
+    id="serverUrl" 
+    class="server-url-input" 
+    placeholder="WebSocketサーバーのURL (例: ws://192.168.1.100:3001)"
+    value="">
+  
+  <button id="connectBtn" style="
+    padding: 10px 20px;
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 20px;
+  ">接続</button>
+  
+  <div class="mood-options" id="controller"></div>
+  <script>
+    const emotions = [
+      { name: 'Exhilarated', emoji: '🚀', label: '高揚している' },
+      { name: 'Excited', emoji: '🤩', label: 'わくわくする' },
+      { name: 'Inspired', emoji: '✨', label: '刺激的だ' },
+      { name: 'Joyful', emoji: '😊', label: '楽しい' },
+      { name: 'Calm', emoji: '😌', label: '穏やか' },
+      { name: 'Relaxed', emoji: '🧘', label: 'リラックス' },
+      { name: 'Content', emoji: '🥰', label: '満たされている' },
+      { name: 'Hopeful', emoji: '🌟', label: '前向きな気分' },
+      { name: 'Melancholy', emoji: '😔', label: '憂鬱だ' },
+      { name: 'Lonely', emoji: '😢', label: '孤独を感じる' },
+      { name: 'Tired', emoji: '😴', label: '疲れている' },
+      { name: 'Apathetic', emoji: '😐', label: '無気力だ' },
+      { name: 'Anxious / Rushed', emoji: '😰', label: '焦っている' },
+      { name: 'Tense', emoji: '😬', label: '緊張している' },
+      { name: 'Irritated', emoji: '😠', label: 'いらいらする' },
+      { name: 'Surprised', emoji: '😲', label: '驚いている' },
+    ];
+
+    const controller = document.getElementById('controller');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const serverUrlInput = document.getElementById('serverUrl');
+    const connectBtn = document.getElementById('connectBtn');
+    
+    let ws = null;
+    let clickCounts = {};
+
+    // ローカルストレージからサーバーURLを読み込む
+    const savedUrl = localStorage.getItem('websocketServerUrl');
+    if (savedUrl) {
+      serverUrlInput.value = savedUrl;
+    } else {
+      // デフォルト値: 現在のホスト名とポート3001を使用
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const hostname = window.location.hostname;
+      
+      if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+        // 本番環境: 同じホストのWebSocketサーバーを使用
+        // 注意: 実際のデプロイ先によっては、別のURLを指定する必要があります
+        // 例: Renderの場合、WebSocketサーバーは別のサービスとしてデプロイされます
+        const defaultWsUrl = `${protocol}//${hostname}:3001`;
+        
+        // 環境変数やURLパラメータからWebSocket URLを取得を試みる
+        const urlParams = new URLSearchParams(window.location.search);
+        const wsUrlFromParam = urlParams.get('ws');
+        if (wsUrlFromParam) {
+          serverUrlInput.value = wsUrlFromParam;
+        } else {
+          serverUrlInput.value = defaultWsUrl;
+        }
+      } else {
+        // localhostの場合は、パソコンのIPアドレスを入力する必要がある
+        serverUrlInput.value = 'ws://192.168.1.100:3001';
+        serverUrlInput.placeholder = 'パソコンのIPアドレス:3001 を入力してください（例: ws://192.168.1.100:3001）';
+      }
+    }
+
+    function updateConnectionStatus(status, text) {
+      connectionStatus.className = `connection-status ${status}`;
+      connectionStatus.textContent = text;
+    }
+
+    function connect() {
+      const url = serverUrlInput.value.trim();
+      if (!url) {
+        alert('WebSocketサーバーのURLを入力してください');
+        return;
+      }
+
+      // ローカルストレージに保存
+      localStorage.setItem('websocketServerUrl', url);
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
+
+      updateConnectionStatus('connecting', '接続中...');
+      
+      try {
+        ws = new WebSocket(url);
+
+        ws.onopen = () => {
+          console.log('WebSocketサーバーに接続しました');
+          updateConnectionStatus('connected', '接続済み');
+          connectBtn.textContent = '切断';
+          connectBtn.style.background = '#f44336';
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === 'connected') {
+              console.log(data.message);
+            }
+          } catch (error) {
+            console.error('メッセージの解析エラー:', error);
+          }
+        };
+
+        ws.onerror = (error) => {
+          console.error('WebSocketエラー:', error);
+          updateConnectionStatus('disconnected', '接続エラー');
+        };
+
+        ws.onclose = () => {
+          console.log('WebSocket接続が閉じられました');
+          updateConnectionStatus('disconnected', '未接続');
+          connectBtn.textContent = '接続';
+          connectBtn.style.background = '#667eea';
+          ws = null;
+        };
+      } catch (error) {
+        console.error('WebSocket接続エラー:', error);
+        updateConnectionStatus('disconnected', '接続エラー');
+        alert('WebSocketサーバーに接続できませんでした。URLを確認してください。');
+      }
+    }
+
+    connectBtn.addEventListener('click', () => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      } else {
+        connect();
+      }
+    });
+
+    // Enterキーで接続
+    serverUrlInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        connect();
+      }
+    });
+
+    // コントローラーボタンを作成
+    emotions.forEach(emotion => {
+      clickCounts[emotion.name] = 0;
+      const button = document.createElement('div');
+      button.className = 'mood-option';
+      const emojiSpan = document.createElement('span');
+      emojiSpan.className = 'mood-emoji';
+      emojiSpan.textContent = emotion.emoji;
+      const textSpan = document.createElement('span');
+      textSpan.className = 'mood-text';
+      textSpan.textContent = emotion.label;
+      button.appendChild(emojiSpan);
+      button.appendChild(textSpan);
+      button.addEventListener('click', () => {
+        clickCounts[emotion.name]++;
+        
+        // Visual feedback
+        button.classList.add('clicked');
+        setTimeout(() => {
+          button.classList.remove('clicked');
+        }, 1000);
+
+        // WebSocket経由でメッセージを送信
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            type: 'setEmotionClickCounts',
+            payload: clickCounts
+          }));
+        } else {
+          console.warn('WebSocketが接続されていません');
+          alert('WebSocketサーバーに接続してください');
+        }
+      });
+      controller.appendChild(button);
+    });
+  </script>
+</body>
+</html>
+

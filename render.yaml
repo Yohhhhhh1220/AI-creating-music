@@ -1,0 +1,28 @@
+services:
+  # WebSocketサーバー
+  - type: web
+    name: websocket-server
+    env: node
+    plan: free
+    buildCommand: echo "No build needed for WebSocket server"
+    startCommand: node server/websocket-server.js
+    envVars:
+      - key: PORT
+        value: 3001
+      - key: NODE_ENV
+        value: production
+    healthCheckPath: /health
+
+  # フロントエンド（オプション - Vercelを使う場合は不要）
+  - type: web
+    name: frontend
+    env: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm run preview
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PORT
+        value: 3000
+

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Emotion Controller</title>
+  <style>
+    body {
+      font-family: 'Google Sans', sans-serif;
+      background-color: #f0f0f0;
+      color: #333;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      font-weight: 400;
+    }
+    #controller {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 15px;
+      max-width: 800px;
+      width: 100%;
+    }
+    button {
+      font-family: inherit;
+      font-size: 16px;
+      padding: 15px 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      background-color: #fff;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    button:hover {
+      background-color: #e9e9e9;
+    }
+    button:active {
+      transform: scale(0.95);
+    }
+    .count {
+      font-weight: bold;
+      background-color: #ddd;
+      color: #333;
+      padding: 2px 8px;
+      border-radius: 10px;
+      min-width: 20px;
+      text-align: center;
+    }
+    #instructions {
+      margin-top: 20px;
+      background: #fff;
+      padding: 15px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Emotion Controller</h1>
+
+  <div id="controller"></div>
+
+  <div id="instructions">
+    <p><strong>How to use:</strong></p>
+    <ol>
+      <li>Open the main music application in another window.</li>
+      <li>Keep this window open.</li>
+      <li>Click the buttons above to increase the size of the corresponding knob in the music app.</li>
+    </ol>
+  </div>
+
+
+  <script>
+    const emotions = [
+      'Exhilarated', 'Excited', 'Inspired', 'Joyful',
+      'Calm', 'Relaxed', 'Content', 'Hopeful',
+      'Melancholy', 'Lonely', 'Tired', 'Apathetic',
+      'Anxious / Rushed', 'Tense', 'Irritated', 'Surprised'
+    ];
+
+    const controller = document.getElementById('controller');
+    const clickCounts = {};
+
+    // This will be the window where your main app is running.
+    // For this to work, you should open this `external.html` page
+    // from your main app, for example using `window.open('external.html')`.
+    // If you open them separately, you would need a more complex
+    // setup (like BroadcastChannel or a server).
+    // For this demo, we assume `window.opener` is the main app.
+    const mainAppWindow = window.opener;
+
+    emotions.forEach(emotion => {
+      clickCounts[emotion] = 0;
+
+      const button = document.createElement('button');
+      const countSpan = document.createElement('span');
+      countSpan.className = 'count';
+      countSpan.textContent = '0';
+      
+      button.textContent = emotion;
+      button.appendChild(countSpan);
+
+      button.addEventListener('click', () => {
+        clickCounts[emotion]++;
+        countSpan.textContent = clickCounts[emotion];
+        
+        if (mainAppWindow) {
+          // Send a message to the main application window.
+          // The '*' is a wildcard for the target origin. For security,
+          // you should replace it with the actual origin of your main app.
+          mainAppWindow.postMessage({
+            type: 'setEmotionClickCounts',
+            payload: clickCounts
+          }, '*');
+        } else {
+          console.warn('Could not find the main application window. Make sure this page was opened from the main app.');
+        }
+      });
+
+      controller.appendChild(button);
+    });
+
+  </script>
+</body>
+</html>
